@@ -384,12 +384,111 @@ function renderAnalysis(data, sourceLabel) {
   }
 }
 
-function speakText(text) {
+let currentAudio = null;
+
+function pcmBase64ToWavBlob(base64Data, sampleRate = 24000) {
+  const binaryStr = atob(base64Data);
+  const pcmLength = binaryStr.length;
+  const buffer = new ArrayBuffer(44 + pcmLength);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + pcmLength, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, pcmLength, true);
+
+  const bytes = new Uint8Array(buffer, 44);
+  for (let i = 0; i < pcmLength; i++) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
+async function speakText(text) {
+  const apiKey = apiKeyInput.value.trim();
+
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+
+  if (!apiKey) {
+    fallbackBrowserSpeak(text);
+    return;
+  }
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: "Puck"
+              }
+            }
+          }
+        }
+      })
+    });
+
+    if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+
+    const data = await res.json();
+    const audioPart = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+    if (!audioPart) throw new Error("No audio returned");
+
+    const { data: base64Audio, mimeType = "audio/wav" } = audioPart.inlineData;
+    let blob;
+
+    if (mimeType.toLowerCase().includes("pcm") || mimeType.toLowerCase().includes("l16")) {
+      const rateMatch = mimeType.match(/rate=(\d+)/i);
+      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+      blob = pcmBase64ToWavBlob(base64Audio, sampleRate);
+    } else {
+      const bin = atob(base64Audio);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      blob = new Blob([arr], { type: mimeType });
+    }
+
+    const audioUrl = URL.createObjectURL(blob);
+    currentAudio = new Audio(audioUrl);
+    currentAudio.onended = () => URL.revokeObjectURL(audioUrl);
+    await currentAudio.play();
+  } catch (err) {
+    console.warn("Gemini TTS failed, using browser fallback:", err);
+    fallbackBrowserSpeak(text);
+  }
+}
+
+function fallbackBrowserSpeak(text) {
   if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = "en-IN";
-  utter.rate = 1.0;
+  utter.lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
   window.speechSynthesis.speak(utter);
 }
 window.speakText = speakText;
