@@ -265,30 +265,50 @@ async function analyzeText(text, sourceLabel) {
 }
 
 async function callGemini(parts, apiKey) {
-  const model = modelSelect.value;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const selectedModel = modelSelect.value;
+  const fallbackModels = [
+    selectedModel,
+    selectedModel === "gemini-3.5-flash-lite" ? "gemini-3.8-flash" : "gemini-3.5-flash-lite"
+  ];
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.2
+  let lastError = null;
+
+  for (const model of fallbackModels) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.2
+          }
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        let rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        rawText = rawText.replace(/```json|```/g, "").trim();
+        return JSON.parse(rawText);
       }
-    })
-  });
 
-  if (!response.ok) {
-    const errBody = await response.json().catch(() => ({}));
-    throw new Error(errBody.error?.message || `HTTP ${response.status}`);
+      const errBody = await response.json().catch(() => ({}));
+      const msg = errBody.error?.message || `HTTP ${response.status}`;
+      lastError = new Error(msg);
+
+      if (response.status === 503 || msg.toLowerCase().includes("high demand")) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      break;
+    }
   }
 
-  const data = await response.json();
-  let rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-  rawText = rawText.replace(/```json|```/g, "").trim();
-  return JSON.parse(rawText);
+  throw lastError || new Error("Gemini API temporarily busy. Please try again.");
 }
 
 function renderAnalysis(data, sourceLabel) {
