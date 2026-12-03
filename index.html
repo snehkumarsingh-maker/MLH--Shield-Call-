@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShieldCall | Real-Time Hinglish Scam & Manipulation Radar</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="shield-icon">🛡️</div>
+      <div>
+        <h1>ShieldCall</h1>
+        <p class="subtitle">Real-Time Hinglish Scam & Digital Arrest Radar powered by Gemini</p>
+      </div>
+    </div>
+
+    <div class="api-bar">
+      <select id="modelSelect" title="Select Gemini Model">
+        <option value="gemini-2.5-flash" selected>gemini-2.5-flash (Fastest)</option>
+        <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+      </select>
+      <input type="password" id="apiKeyInput" placeholder="Paste Gemini API Key here..." />
+      <button id="saveKeyBtn" class="btn-secondary">Save Key</button>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <!-- Left Column: Live Audio + Scenarios + Manual Input -->
+    <section class="panel left-panel">
+      <div class="card mic-card">
+        <div class="card-header">
+          <h2>Live Call Monitor</h2>
+          <span id="statusBadge" class="badge idle">IDLE</span>
+        </div>
+
+        <div class="radar-box">
+          <canvas id="waveform" width="460" height="90"></canvas>
+          <p id="micHint">Click Start Shield and speak in Hindi, English, or Hinglish. Audio clips are analyzed by Gemini every 6 seconds.</p>
+        </div>
+
+        <div class="controls">
+          <button id="toggleMicBtn" class="btn-primary">🎙️ Start Live Shield</button>
+          <button id="clearBtn" class="btn-ghost">Reset Session</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>1-Click Live Scenarios (Demo Mode)</h2>
+          <span class="tag">Uses Real Gemini API</span>
+        </div>
+        <p class="small-text">Noisy room? Test a realistic Indian call script with audio playback and live Gemini analysis.</p>
+        <div class="scenario-grid">
+          <button class="scenario-btn danger" data-scenario="digital_arrest">
+            <strong>🚨 Digital Arrest (CBI/FedEx)</strong>
+            <span>Fake parcel, Aadhaar threat, Skype arrest pressure</span>
+          </button>
+          <button class="scenario-btn warning" data-scenario="otp_scam">
+            <strong>💳 Bank KYC / OTP Fishing</strong>
+            <span>Fake account block threat, urgent 6-digit code demand</span>
+          </button>
+          <button class="scenario-btn safe" data-scenario="safe_call">
+            <strong>📦 Legit Delivery Call</strong>
+            <span>Normal courier asking for gate pickup, zero pressure</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Manual Hinglish Transcript Tester</h2>
+        </div>
+        <textarea id="manualInput" rows="3" placeholder="Type or paste what the caller is saying... e.g. 'Sir aapke Aadhaar par Mumbai Customs mein illegal parcel pakda gaya hai, turant video call par aaiye warna arrest warrant issue hoga.'"></textarea>
+        <button id="analyzeTextBtn" class="btn-secondary full-width">⚡ Analyze Call Dialogue</button>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Threat Gauge + Red Flags + Counter Questions -->
+    <section class="panel right-panel">
+      <div class="card gauge-card">
+        <div class="gauge-layout">
+          <div class="gauge-wrap">
+            <svg viewBox="0 0 200 120" class="gauge-svg">
+              <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#1e293b" stroke-width="18" stroke-linecap="round" />
+              <path id="gaugeArc" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2" />
+            </svg>
+            <div class="gauge-text">
+              <span id="riskScore">0</span><span class="percent">%</span>
+              <div id="verdictLabel" class="verdict safe">WAITING</div>
+            </div>
+          </div>
+
+          <div class="verdict-details">
+            <div class="meta-row">
+              <span class="meta-label">Detected Category</span>
+              <span id="scamType" class="meta-value">No active threat</span>
+            </div>
+            <div class="advice-box" id="adviceBox">
+              <strong>Immediate Action:</strong>
+              <p id="immediateAdvice">Start the mic or click a scenario to monitor call manipulation tactics in real time.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Detected Manipulation Tactics</h2>
+          <span id="tacticCount" class="tag">0 Flags</span>
+        </div>
+        <div id="tacticsList" class="tactics-list">
+          <p class="placeholder-text">No red flags detected yet. ShieldCall scans for fake authority, artificial urgency, fear mongering, and OTP or UPI fishing.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Smart Counter-Questions (Expose the Scammer)</h2>
+        </div>
+        <div id="questionsList" class="questions-list">
+          <p class="placeholder-text">When suspicious behavior appears, Gemini will generate sharp questions you can ask right away to break the scammer's script.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Live Transcript & AI Log</h2>
+        </div>
+        <div id="transcriptLog" class="transcript-log">
+          <p class="placeholder-text">Analyzed audio transcripts will appear here...</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Built at MLH HackDays LPU using Google Gemini API (Multimodal Native Audio + Structured JSON Analysis)
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
